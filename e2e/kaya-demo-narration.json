@@ -1,0 +1,26 @@
+{
+  "voice": "Heera",
+  "segments": {
+    "intro": "Welcome. This short demo shows how your patients' history from the Kaya app now appears inside the AI Skin Consultation assistant, so you can continue their treatment without losing anything.",
+    "what": "Your clinic admin runs the import once, and can repeat it safely at any time. Every Kaya patient, visit, questionnaire, recommendation and analysis picture is copied across. The Kaya app itself is only read, never changed.",
+    "signin": "You sign in as usual, with your doctor account.",
+    "records": "Open Records. Past Kaya visits are listed alongside new consultations, and marked: From the Kaya app.",
+    "filter": "Use the filter to see only the visits that came from Kaya.",
+    "open": "Let's open Priya Sharma, on her third Kaya session.",
+    "banner": "The banner tells you this visit was imported from Kaya, which doctor saw her, and at which clinic.",
+    "assessment": "Her medical answers from Kaya fill the assessment: medication, allergies, and pregnancy.",
+    "record": "Below is the full Kaya record. Vitals, both questionnaires, the concerns and services the Kaya doctor chose, and the products they recommended.",
+    "pictures": "Kaya's analysis pictures come across too. The diagnosis image and chart, the before and after, and the improvement checks with their skin score. These are for doctors only. Patients never see them.",
+    "plan": "The Kaya doctor's recommendation appears as an approved plan, in that doctor's name.",
+    "previous": "Earlier Kaya sessions are linked, so you can follow the whole course of treatment as one series.",
+    "safety": "Safety checks run on imported data as well. Vikram's Kaya profile records Warfarin, an anticoagulant.",
+    "safety2": "So his plan carries a warning, to check every treatment against it.",
+    "return_card": "Now, what happens when a Kaya patient comes back to the clinic.",
+    "device": "On the clinic device, she gives her mobile number, and the one time code sent to her phone.",
+    "welcome": "The assistant recognises her from Kaya, and remembers her last visit.",
+    "history": "Her Kaya visits are under History, with the doctor who saw her, and her plan.",
+    "fresh": "For today's consultation she answers the questions afresh, so the new plan is based on how her skin is now. As always, you review and approve every plan before she sees it.",
+    "summary": "In short: your Kaya history is ready from day one. Safety checks still apply. Analysis pictures stay with doctors. And every new plan still needs your approval.",
+    "outro": "To get started, ask your clinic admin to switch on the Kaya import. Thank you for watching."
+  }
+}

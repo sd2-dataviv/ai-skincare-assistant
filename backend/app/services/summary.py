@@ -17,6 +17,8 @@ from app.services.visits import programme_label
 
 DISCLAIMER = ("This plan was prepared with AI assistance and approved by a registered medical practitioner. "
               "Contact the clinic if you notice irritation or any unexpected reaction.")
+KAYA_DISCLAIMER = ("This plan was recommended by a clinic doctor in the Kaya app and copied into this app. "
+                   "Contact the clinic if you notice irritation or any unexpected reaction.")
 
 
 async def add_note(db: AsyncSession, client: Client, visit: Visit | None, text: str, tags: list[str],
@@ -88,13 +90,16 @@ async def build_summary(db: AsyncSession, visit: Visit) -> dict:
         "plan": [{k: i.get(k) for k in ("kind", "name", "sessions", "instructions", "reason")} for i in rx.items],
         "warnings": (rx.safety or {}).get("warnings", []),
         "approved_by": {"name": doctor.full_name, "registration_no": doctor.registration_no} if doctor else None,
+        # A visit imported from the Kaya app: the doctor and clinic there (they may have no account here).
+        "kaya": ({k: ((visit.source_info or {}).get("doctor") or {}).get(k) for k in ("name", "clinic")}
+                 if visit.source == "kaya" else None),
         "approval_status": approval.status if approval else None,
         "next_session_date": visit.next_session_date.isoformat() if visit.next_session_date else None,
         "appointments": [{k: a[k] for k in ("procedure", "status", "label", "starts_at", "ends_at", "room_name",
                                              "session_index", "sessions_total")}
                          for a in await _appointments(db, visit)],
         "images": await model_images.client_list(db, visit.id),
-        "disclaimer": DISCLAIMER,
+        "disclaimer": KAYA_DISCLAIMER if visit.source == "kaya" else DISCLAIMER,
     }
 
 

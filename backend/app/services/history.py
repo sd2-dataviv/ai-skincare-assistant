@@ -23,6 +23,15 @@ CLIENT_STATUS = {
 }
 
 
+def _kaya_line(v: Visit) -> str | None:
+    """For a visit imported from the Kaya app: who saw the client there (shown with the visit)."""
+    if v.source != "kaya":
+        return None
+    doctor = ((v.source_info or {}).get("doctor") or {})
+    where = f" at {doctor['clinic']}" if doctor.get("clinic") else ""
+    return f"Seen by {doctor['name']}{where} (Kaya app)" if doctor.get("name") else "From the Kaya app"
+
+
 async def count_past(db: AsyncSession, client_id: uuid.UUID, exclude: uuid.UUID | None) -> int:
     q = select(func.count(Visit.id)).where(Visit.client_id == client_id)
     if exclude is not None:
@@ -42,7 +51,8 @@ async def client_history(db: AsyncSession, client_id: uuid.UUID, exclude: uuid.U
         item = {"visit_id": str(v.id), "date": v.created_at.date().isoformat(), "programme": programme_label(v.programme, v.session_number),
                 "session_number": v.session_number, "concern": v.concern_text,
                 "status": CLIENT_STATUS.get(v.status, v.status.replace("_", " ").capitalize()), "approved": approved,
-                "findings": [], "plan": [], "next_session_date": None, "appointments": []}
+                "findings": [], "plan": [], "next_session_date": None, "appointments": [],
+                "source": v.source, "kaya": _kaya_line(v)}
         if approved:
             analyses = (await db.execute(select(Analysis).where(Analysis.visit_id == v.id)
                                          .order_by(Analysis.created_at))).scalars().all()

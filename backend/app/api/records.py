@@ -45,24 +45,34 @@ def outcome_of(conv: Conversation, visit: Visit | None) -> tuple[str, str]:
 async def records(
     q: str | None = Query(default=None, max_length=100, description="Client name or part of the mobile number"),
     outcome: str | None = Query(default=None, description="completed | approved | awaiting_approval | escalated | "
-                                                          "in_progress | rejected | not_started"),
+                                                          "in_progress | rejected | not_started | kaya (visits "
+                                                          "imported from the Kaya app)"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: User = Depends(doctor_or_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    has_esc = exists(select(Escalation.id).where(Escalation.conversation_id == Conversation.id))
-    stmt = (select(Conversation, Client, Visit)
-            .outerjoin(Client, Client.id == Conversation.client_id)
-            .outerjoin(Visit, Visit.id == Conversation.visit_id)
-            # An identified client, or something a doctor had to look at; skip abandoned anonymous starts.
-            .where(or_(Conversation.client_id.isnot(None), has_esc)))
+    conds = []
     if q and q.strip():
         term = q.strip()
         conds = [Client.full_name.ilike(f"%{term}%")]
         digits = re.sub(r"\D", "", term)
         if len(digits) >= 4:
             conds.append(Client.mobile.like(f"%{digits}%"))
+    # Past visits imported from the Kaya app have no conversation; they are listed alongside (all outcomes, or "kaya").
+    kaya_total, kaya_items = 0, []
+    if outcome in (None, "", "kaya"):
+        kaya_total, kaya_items = await _kaya_records(db, conds, limit + offset)
+    if outcome == "kaya":
+        return {"total": kaya_total, "limit": limit, "offset": offset, "items": kaya_items[offset:offset + limit]}
+
+    has_esc = exists(select(Escalation.id).where(Escalation.conversation_id == Conversation.id))
+    stmt = (select(Conversation, Client, Visit)
+            .outerjoin(Client, Client.id == Conversation.client_id)
+            .outerjoin(Visit, Visit.id == Conversation.visit_id)
+            # An identified client, or something a doctor had to look at; skip abandoned anonymous starts.
+            .where(or_(Conversation.client_id.isnot(None), has_esc)))
+    if conds:
         stmt = stmt.where(or_(*conds))
     if outcome == "rejected":
         stmt = stmt.where(exists(select(Approval.id).where(Approval.visit_id == Visit.id, Approval.status == "rejected")))
@@ -73,7 +83,10 @@ async def records(
     elif outcome in OUTCOMES:
         stmt = stmt.where(Visit.status == outcome)
     total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = (await db.execute(stmt.order_by(Conversation.created_at.desc()).limit(limit).offset(offset))).all()
+    if kaya_total:  # merge by date: take enough of each list to fill this page
+        rows = (await db.execute(stmt.order_by(Conversation.created_at.desc()).limit(limit + offset))).all()
+    else:
+        rows = (await db.execute(stmt.order_by(Conversation.created_at.desc()).limit(limit).offset(offset))).all()
 
     names: dict[uuid.UUID, str] = {}
 
@@ -122,6 +135,34 @@ async def records(
             "escalations": [{"trigger": e.trigger, "label": TRIGGER_TEXT.get(e.trigger, e.trigger).rstrip("."), "status": e.status,
                              "doctor": names.get(e.assigned_doctor_id) if e.assigned_doctor_id else None} for e in escs],
             "handled_by": sorted(set(doctors)) or (["AI assistant"] if visit else []),
-            "treatments_booked": booked or 0,
+            "treatments_booked": booked or 0, "source": "app",
         })
-    return {"total": total, "limit": limit, "offset": offset, "items": items}
+    if kaya_total:
+        items = sorted(items + kaya_items, key=lambda i: i["started_at"], reverse=True)[offset:offset + limit]
+    return {"total": total + kaya_total, "limit": limit, "offset": offset, "items": items}
+
+
+async def _kaya_records(db: AsyncSession, conds: list, upto: int) -> tuple[int, list[dict]]:
+    """Visits imported from the Kaya app, newest first (at most `upto`)."""
+    stmt = select(Visit, Client).join(Client, Client.id == Visit.client_id).where(Visit.source == "kaya")
+    if conds:
+        stmt = stmt.where(or_(*conds))
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    if not total:
+        return 0, []
+    rows = (await db.execute(stmt.order_by(Visit.created_at.desc()).limit(upto))).all()
+    items = []
+    for visit, client in rows:
+        rx = (await db.execute(select(Prescription).where(Prescription.visit_id == visit.id))).scalar_one_or_none()
+        doctor = ((visit.source_info or {}).get("doctor") or {}).get("name")
+        items.append({
+            "conversation_id": None, "visit_id": str(visit.id), "client_name": client.full_name,
+            "mobile": mask_mobile(client.mobile), "age": age_of(client),
+            "started_at": visit.created_at.isoformat(), "last_activity": visit.created_at.isoformat(), "messages": 0,
+            "programme": programme_label(visit.programme, visit.session_number), "session_number": visit.session_number,
+            "concern": visit.concern_text, "outcome": "kaya", "outcome_label": "From the Kaya app",
+            "plan_status": rx.status if rx else None, "plan_version": rx.version if rx else None,
+            "decisions": [], "escalations": [], "handled_by": [doctor] if doctor else [], "treatments_booked": 0,
+            "source": "kaya",
+        })
+    return total, items

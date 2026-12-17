@@ -156,6 +156,8 @@ def _warning(row: ModelImage) -> str | None:
     d = row.details or {}
     if row.status != "ready":
         return None
+    if d.get("source") == "kaya":
+        return "From the Kaya app. Kaya didn't record what its models found, so only doctors see these pictures."
     if not d.get("findings_sent"):
         size = d.get("size")
         odd = f" It sent a {size[0]}×{size[1]} picture" if row.kind == PREVIEW and d.get("size_mismatch") and size else ""
@@ -166,16 +168,27 @@ def _warning(row: ModelImage) -> str | None:
     return None
 
 
+KAYA_CAPTION = {
+    OVERLAY: "Kaya's diagnosis picture",
+    "kaya_chart": "Kaya's diagnosis chart",
+    PREVIEW: "Kaya's before and after (computer-made illustration)",
+    "kaya_improvement": "Kaya's improvement check",
+}
+
+
 def staff_view(row: ModelImage) -> dict:
     status, error = row.status, row.error
     if _stale(row):
         status, error = "failed", "The preview took too long (the app may have restarted). Try again."
     d = row.details or {}
+    kaya = d.get("source") == "kaya"
     return {"id": str(row.id), "kind": row.kind, "pose": row.pose, "status": status, "error": error, "model": row.model,
             "has_before": bool(row.before_storage_key), "found": _counts(d), "face_detected": d.get("face_detected"),
             "findings_sent": bool(d.get("findings_sent")), "warning": _warning(row),
             "changed": d.get("changed"), "seconds": d.get("seconds"),
-            "caption": PREVIEW_CAPTION if row.kind == PREVIEW else
+            "source": "kaya" if kaya else "app",
+            "kaya": {k: d.get(k) for k in ("concern", "skin_score", "remark")} if kaya else None,
+            "caption": KAYA_CAPTION.get(row.kind, "Kaya picture") if kaya else PREVIEW_CAPTION if row.kind == PREVIEW else
             f"{POSE_WORD.get(row.pose, row.pose).capitalize()} photo with what the model marked",
             "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat() if row.updated_at else None}
 

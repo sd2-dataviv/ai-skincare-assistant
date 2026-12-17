@@ -70,6 +70,8 @@ async def visit_detail(db: AsyncSession, visit: Visit, include_actions: bool = T
                   for n in (await db.execute(select(Note).where(Note.visit_id == vid).order_by(Note.created_at))).scalars()],
         "conversation_mode": conv.mode if conv else None,
         "model_images": [model_images.staff_view(r) for r in await model_images.for_visit(db, vid)],
+        # A visit imported from the Kaya app: the Kaya record (questionnaires, vitals, doctor, clinic, scores).
+        "kaya": visit.source_info if visit.source == "kaya" else None,
     }
     if include_actions:
         conds = [AIAction.visit_id == vid]

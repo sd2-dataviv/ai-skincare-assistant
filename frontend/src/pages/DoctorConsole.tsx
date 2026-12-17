@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Appointments, AuthedImage, Findings, formatDate, PlanList, TopBar } from "../components/Chrome";
+import { KayaBanner, KayaRecord, type KayaInfo } from "../components/KayaRecord";
 import { StaffModelPictures } from "../components/ModelPictures";
 import { api, ApiError, uid } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -119,7 +120,7 @@ export default function DoctorConsole() {
 
 // ── Records ───────────────────────────────────────────────────────────────────
 interface RecordRow {
-  conversation_id: string;
+  conversation_id: string | null;  // null: a past visit imported from the Kaya app
   visit_id: string | null;
   client_name: string;
   mobile: string | null;
@@ -133,12 +134,13 @@ interface RecordRow {
   escalations: { trigger: string; label: string; status: string; doctor: string | null }[];
   handled_by: string[];
   treatments_booked: number;
+  source?: "app" | "kaya";
 }
 
 const OUTCOME_FILTERS: [string, string][] = [
   ["", "All outcomes"], ["completed", "Completed"], ["approved", "Approved, wrapping up"],
   ["awaiting_approval", "Awaiting approval"], ["escalated", "Handed to a doctor"], ["rejected", "Plan rejected"],
-  ["in_progress", "In progress"], ["not_started", "Before a visit started"],
+  ["in_progress", "In progress"], ["not_started", "Before a visit started"], ["kaya", "From the Kaya app"],
 ];
 
 function when(iso: string) {
@@ -181,7 +183,7 @@ function RecordsList({ activeId }: { activeId: string | null }) {
           const to = r.visit_id ? `/doctor/visit/${r.visit_id}?tab=records` : `/doctor/conversation/${r.conversation_id}?tab=records`;
           const rejected = r.decisions.some((d) => d.status === "rejected");
           return (
-            <li key={r.conversation_id}>
+            <li key={r.conversation_id ?? r.visit_id ?? r.started_at}>
               <Link to={to} className={(r.visit_id ?? r.conversation_id) === activeId ? "active" : ""}>
                 <span className="q-top"><span>{r.client_name}{r.age != null ? `, ${r.age}` : ""}</span><span className="tiny">{when(r.started_at)}</span></span>
                 <span className={`q-kind rec-${r.outcome}`}>{r.outcome_label}{rejected ? " · plan rejected once" : ""}</span>
@@ -368,6 +370,7 @@ interface VisitDetail {
   ot_bookings: Appointment[];
   actions: { id: string; action: string; actor: string; status: string; stage: string | null; reason: string; created_at: string }[];
   model_images?: ModelImageStaff[];
+  kaya?: KayaInfo | null;  // set for a past visit imported from the Kaya app
 }
 
 function age(dob: string | null) {
@@ -413,6 +416,9 @@ function VisitReview({ visitId, queueItem, onChanged }: { visitId: string; queue
   const edited = JSON.stringify(items.map((i) => [i.catalogue_id, i.sessions])) !== JSON.stringify((rx?.items ?? []).map((i) => [i.catalogue_id, i.sessions]));
   const flags = d.assessment?.flags ?? {};
   const a = age(d.client.dob);
+  const kaya = d.kaya ?? null;
+  const medication = kaya ? kaya.medication : d.assessment?.answers.q13;
+  const allergies = kaya ? kaya.allergy : d.assessment?.answers.q14;
 
   async function decide(decision: "approve" | "edit" | "reject") {
     setBusy(true);
@@ -475,6 +481,7 @@ function VisitReview({ visitId, queueItem, onChanged }: { visitId: string; queue
         </div>
       </div>
 
+      {kaya && <KayaBanner info={kaya} />}
       {openEsc.map((e) => <EscalationBar key={e.id} esc={e} onChanged={() => { onChanged(); load(); }} doctorName={user?.full_name ?? "doctor"} />)}
       {queueItem?.type === "approval" && !openEsc.length && (
         <div className="alert amber"><p><strong>Approval needed.</strong> The client is waiting on the clinic device.</p></div>
@@ -487,9 +494,9 @@ function VisitReview({ visitId, queueItem, onChanged }: { visitId: string; queue
           <dl className="kv">
             <dt>Concern</dt><dd>{d.visit.concern_text}</dd>
             <dt>Skin type</dt><dd style={{ textTransform: "capitalize" }}>{d.assessment?.skin_type ?? "—"}{d.assessment?.sensitive ? ", sensitive" : ""}</dd>
-            <dt>Medication</dt><dd>{d.assessment?.answers.q13 ?? "—"}{flags.medication_tags ? ` (${flags.medication_tags.join(", ")})` : ""}</dd>
-            <dt>Allergies</dt><dd>{d.assessment?.answers.q14 ?? "—"}</dd>
-            <dt>Pregnancy</dt><dd>{flags.pregnancy ? "Pregnant or trying" : flags.breastfeeding ? "Breast-feeding" : d.assessment?.answers.q15 ? "No" : "Not asked"}</dd>
+            <dt>Medication</dt><dd>{medication || "—"}{flags.medication_tags ? ` (${flags.medication_tags.join(", ")})` : ""}</dd>
+            <dt>Allergies</dt><dd>{allergies || (kaya ? "None recorded" : "—")}{flags.allergy_tags?.length ? ` (${flags.allergy_tags.join(", ")})` : ""}</dd>
+            <dt>Pregnancy</dt><dd>{flags.pregnancy ? "Pregnant or trying" : flags.breastfeeding ? "Breast-feeding" : kaya ? "Not recorded" : d.assessment?.answers.q15 ? "No" : "Not asked"}</dd>
             {anti?.result?.skin_age != null && (<><dt>Skin age</dt><dd>{anti.result.skin_age}</dd></>)}
             {diag && (<><dt>Confidence</dt><dd>{Math.round(diag.confidence * 100)}% ({diag.engine})</dd></>)}
           </dl>
@@ -504,8 +511,10 @@ function VisitReview({ visitId, queueItem, onChanged }: { visitId: string; queue
         </div>
       </div>
 
-      <StaffModelPictures visitId={d.visit.id} images={d.model_images ?? []} model={diag?.result?.model ?? null}
-        approved={rx?.status === "approved"} onReload={load} />
+      {kaya ? <KayaRecord info={kaya} images={d.model_images ?? []} /> : (
+        <StaffModelPictures visitId={d.visit.id} images={d.model_images ?? []} model={diag?.result?.model ?? null}
+          approved={rx?.status === "approved"} onReload={load} />
+      )}
 
       <section className="section" aria-labelledby="plan-h">
         <h2 id="plan-h">Plan</h2>
@@ -532,7 +541,7 @@ function VisitReview({ visitId, queueItem, onChanged }: { visitId: string; queue
               <button className="btn quiet" onClick={addItem} disabled={!addId}>Add</button>
             </div>
           </div>
-        ) : rx ? <PlanList items={rx.items} /> : <p className="muted">The AI hasn't drafted a plan yet.</p>}
+        ) : rx ? <PlanList items={rx.items} /> : <p className="muted">{kaya ? "Kaya has no recommendation for this visit." : "The AI hasn't drafted a plan yet."}</p>}
         {!!rx?.safety?.excluded?.length && (
           <p className="tiny">Safety checks removed: {rx.safety.excluded.map((e) => `${e.name} (${e.reason})`).join("; ")}.</p>
         )}

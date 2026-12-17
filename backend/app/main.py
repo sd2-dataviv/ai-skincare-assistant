@@ -6,7 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, avatar, catalogue, clients, conversations, doctor, me, messages, model_images, ot, platform_sso, records, visits
+from app.api import (auth, avatar, catalogue, clients, conversations, doctor, kaya, me, messages, model_images, ot,
+                     platform_sso, records, visits)
 from app.config import DEFAULT_SECRET, get_settings
 from app.db import dispose_engine
 from app.logging_setup import setup_logging
@@ -72,7 +73,8 @@ def create_app() -> FastAPI:
 
     # platform_sso shares the /auth prefix: POST /api/auth/platform-session sits next to /api/auth/login.
     for r in (auth.router, platform_sso.router, clients.router, visits.router, conversations.router, doctor.router,
-              catalogue.router, catalogue.public, ot.router, records.router, me.router, messages.router, model_images.router, avatar.router):
+              catalogue.router, catalogue.public, ot.router, records.router, me.router, messages.router, model_images.router, avatar.router,
+              kaya.router):
         app.include_router(r, prefix="/api")
     return app
 

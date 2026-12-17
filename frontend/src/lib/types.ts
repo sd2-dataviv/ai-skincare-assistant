@@ -93,7 +93,7 @@ export interface Finding {
 // A picture from the clinic's skin models, as doctors and admins see it.
 export interface ModelImageStaff {
   id: string;
-  kind: "diagnosis_overlay" | "post_treatment_preview";
+  kind: "diagnosis_overlay" | "post_treatment_preview" | "kaya_chart" | "kaya_improvement";
   pose: string;
   status: "pending" | "ready" | "failed";
   error: string | null;
@@ -107,6 +107,8 @@ export interface ModelImageStaff {
   seconds: number | null;
   caption: string;
   created_at: string;
+  source?: "app" | "kaya";
+  kaya?: { concern: string | null; skin_score: number | string | null; remark: string | null } | null;
 }
 
 // As the client sees it (only after approval).

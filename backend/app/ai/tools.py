@@ -131,7 +131,8 @@ async def h_find_or_import_client(layer: "ActionLayer", s: State, a: dict) -> di
             "past_visits": await count_past(layer.db, client.id, None),
             "last_visit": {"date": prev.created_at.date().isoformat(), "programme": programme_label(prev.programme, prev.session_number),
                            "session_number": prev.session_number,
-                           "next_session_date": prev.next_session_date.isoformat() if prev.next_session_date else None}
+                           "next_session_date": prev.next_session_date.isoformat() if prev.next_session_date else None,
+                           "from_kaya_app": prev.source == "kaya"}
             if prev else None}
 
 

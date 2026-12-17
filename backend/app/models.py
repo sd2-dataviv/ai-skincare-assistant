@@ -76,6 +76,10 @@ class Visit(TimestampMixin, Base):
     next_session_date: Mapped[date | None] = mapped_column(Date)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # app: a consultation run here. kaya: a past visit imported from the Kaya app (read-only; source_info holds the
+    # Kaya record that has no place in this model: questionnaires, vitals, doctor, clinic, scores).
+    source: Mapped[str] = mapped_column(String(20), default="app", server_default="app")
+    source_info: Mapped[dict | None] = mapped_column(JSONB)
 
     client: Mapped[Client] = relationship(back_populates="visits")
     assessment: Mapped["Assessment | None"] = relationship(back_populates="visit", uselist=False)
@@ -464,6 +468,31 @@ class SummaryShare(TimestampMixin, Base):
     destination_masked: Mapped[str | None] = mapped_column(String(30))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     delivery_status: Mapped[str] = mapped_column(String(20), default="sent")
+
+
+class KayaLink(Base):
+    """Which Kaya record became which row here, so the import can run again without duplicating anything.
+
+    kind: patient (key = Kaya patient id) -> clients; visit (key = "<Kaya patient id>:<YYYY-MM-DD>") -> visits.
+    digest: a hash of the Kaya record as last imported; a visit whose digest changed is rebuilt.
+    """
+    __tablename__ = "kaya_links"
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class KayaImportRun(TimestampMixin, Base):
+    __tablename__ = "kaya_import_runs"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uid)
+    dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(10), default="running")  # running | ok | failed
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    counts: Mapped[dict] = mapped_column(JSONB, default=dict)
+    problems: Mapped[list] = mapped_column(JSONB, default=list)  # [{level, patient, message}]
+    started_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class IdempotencyKey(TimestampMixin, Base):

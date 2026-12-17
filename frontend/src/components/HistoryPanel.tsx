@@ -17,6 +17,8 @@ interface PastVisit {
   plan: { name: string; kind: string; sessions: number | null }[];
   next_session_date: string | null;
   appointments: { procedure: string; status: string; label: string | null; room_name: string | null }[];
+  source?: "app" | "kaya";
+  kaya?: string | null;  // "Seen by Dr X at Clinic (Kaya app)" for a visit imported from the Kaya app
 }
 
 interface History {
@@ -155,7 +157,8 @@ export default function HistoryPanel({ base, token, summaryHref, onUnreadChange 
                 </div>
                 <span className={v.approved ? "approved-stamp" : "draft-stamp"}>{v.status}</span>
               </header>
-              {v.concern && <p className="tiny">You said: “{v.concern}”</p>}
+              {v.source === "kaya" ? <p className="tiny">{v.kaya ?? "From the Kaya app"}</p>
+                : v.concern && <p className="tiny">You said: “{v.concern}”</p>}
               {v.findings.length > 0 && (
                 <p>Found: {v.findings.map((f) => `${f.severity} ${f.label}`).join(", ")}.</p>
               )}

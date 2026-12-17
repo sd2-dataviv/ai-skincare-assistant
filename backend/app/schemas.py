@@ -74,6 +74,7 @@ class VisitOut(ORM):
     next_session_date: date | None
     created_at: datetime
     completed_at: datetime | None
+    source: str = "app"  # app | kaya (imported from the Kaya app; read-only)
 
 
 class AssessmentIn(BaseModel):

@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     avatar_tts_timeout_s: float = 20.0
     d365_mode: str = "mock"  # mock | http
     d365_base_url: str | None = None
+    # Optional import of past records from the Kaya app (docs/10-kaya-import.md). Off unless switched on here.
+    kaya_import_enabled: bool = False
+    kaya_database_url: str | None = None  # Kaya's PostgreSQL, read only: postgresql+asyncpg://user:pw@host:port/kayadb
+    kaya_media_url: str | None = None  # where Kaya's pictures are: a folder, or the bucket's base URL (https://...)
+    kaya_media_timeout_s: float = 20.0
     otp_mode: str = "mock"  # mock | sms
     messaging_mode: str = "mock"  # mock | http
     storage_dir: Path = Path("./var/photos")

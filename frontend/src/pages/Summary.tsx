@@ -18,6 +18,7 @@ interface SummaryData {
   plan: Partial<PlanItem>[];
   warnings: string[];
   approved_by: { name: string; registration_no: string | null } | null;
+  kaya?: { name: string | null; clinic: string | null } | null;  // a visit imported from the Kaya app
   approval_status: string | null;
   next_session_date: string | null;
   appointments?: Appointment[];
@@ -50,7 +51,7 @@ export function Letter({ s, imageSrc = staffImageSrc }: { s: SummaryData; imageS
         <h2>What we found</h2>
         <p>
           {s.skin_type ? `Your skin type is ${s.skin_type}${s.sensitive ? " and sensitive" : ""}. ` : ""}
-          The analysis showed {s.findings.map((f) => `${f.severity} ${f.label}`).join(", ")}.
+          {s.findings.length > 0 && `The analysis showed ${s.findings.map((f) => `${f.severity} ${f.label}`).join(", ")}.`}
           {s.skin_age ? ` Estimated skin age ${s.skin_age}.` : ""}
         </p>
         {s.improvement && (
@@ -83,6 +84,7 @@ export function Letter({ s, imageSrc = staffImageSrc }: { s: SummaryData; imageS
       </section>
 
       <footer>
+        {!s.approved_by && s.kaya?.name && <p>Recommended by {s.kaya.name}{s.kaya.clinic ? `, ${s.kaya.clinic}` : ""} (Kaya app).</p>}
         {s.approved_by && <p>Approved by {s.approved_by.name}{s.approved_by.registration_no ? `, Reg. No. ${s.approved_by.registration_no}` : ""}.</p>}
         <p>{s.disclaimer}</p>
       </footer>
