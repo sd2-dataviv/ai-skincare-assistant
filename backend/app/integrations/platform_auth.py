@@ -170,6 +170,12 @@ async def refresh(refresh_token: str) -> str | None:
         return None
 
 
+def _session_needed() -> bool:
+    """The skin models and the talking avatar both use the platform session kept here."""
+    s = get_settings()
+    return bool(s.skin_diagnosis_ws_url or s.skin_post_treatment_ws_url or s.avatar_ws_url)
+
+
 class GatewayTokens:
     """A valid token for the model gateway, renewed before it expires."""
 
@@ -208,7 +214,7 @@ class GatewayTokens:
         """After an SSO sign-in: get this app its own refreshable session for the user (unless a service account is
         set up, which always wins)."""
         s = get_settings()
-        if not s.skin_model_token_from_sso or self._service_account() or not (s.skin_diagnosis_ws_url or s.skin_post_treatment_ws_url):
+        if not s.skin_model_token_from_sso or self._service_account() or not _session_needed():
             return False
         pair = await handoff(platform_token)
         if pair is None:
@@ -226,7 +232,7 @@ class GatewayTokens:
         """A platform access token without a refresh token (from the browser). Never replaces a service account or a
         session that can renew itself; otherwise the token that lasts longest wins."""
         s = get_settings()
-        if not s.skin_model_token_from_sso or self._service_account() or not (s.skin_diagnosis_ws_url or s.skin_post_treatment_ws_url):
+        if not s.skin_model_token_from_sso or self._service_account() or not _session_needed():
             return False
         exp = token_expiry(platform_token)
         if exp is not None and exp - time.time() <= self.MARGIN_S:
@@ -245,7 +251,7 @@ class GatewayTokens:
     async def adopt_pair(self, pair: TokenPair, who: str) -> bool:
         """After a platform email + password sign-in: that session (with its refresh token) serves the models too."""
         s = get_settings()
-        if not s.skin_model_token_from_sso or self._service_account() or not (s.skin_diagnosis_ws_url or s.skin_post_treatment_ws_url):
+        if not s.skin_model_token_from_sso or self._service_account() or not _session_needed():
             return False
         async with self._lock:
             self._set(pair.access, pair.refresh, f"platform session of {who}")

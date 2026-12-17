@@ -307,6 +307,19 @@ async def test_regular_platform_user_becomes_an_operator_and_their_token_serves_
     assert (await client.post("/api/auth/platform-token", json={"token": newer})).status_code == 401  # staff only
 
 
+async def test_the_avatar_alone_also_gets_the_staff_session(client, auth, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "skin_diagnosis_ws_url", None)
+    monkeypatch.setattr(s, "skin_post_treatment_ws_url", None)
+    auth.users["PT-doctor-xxxxxxxx"] = {"email": "doctor@clinic.local", "full_name": "Dr. Kavya Rao"}
+    monkeypatch.setattr(s, "avatar_ws_url", None)
+    await sso(client, "PT-doctor-xxxxxxxx")
+    assert gateway_tokens.access is None  # nothing needs a platform session: none is kept
+    monkeypatch.setattr(s, "avatar_ws_url", "wss://avatar.example")
+    await sso(client, "PT-doctor-xxxxxxxx")
+    assert gateway_tokens.access
+
+
 async def test_a_refreshable_or_service_session_is_never_replaced_by_a_browser_token(client, auth, gateway, monkeypatch):
     auth.users["PT-doctor-xxxxxxxx"] = {"email": "doctor@clinic.local", "full_name": "Dr. Kavya Rao"}
     r = await sso(client, "PT-doctor-xxxxxxxx")  # handoff allowed here: a refreshable session

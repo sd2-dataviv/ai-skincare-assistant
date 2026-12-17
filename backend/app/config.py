@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
 
     # LLM ("brain")
-    llm_provider: str = "groq"  # groq | openai | ollama | scripted
+    llm_provider: str = "groq"  # instaviv | groq | openai | ollama | scripted
     llm_base_url: str | None = None
     llm_api_key: str | None = None
     llm_model: str | None = None
@@ -133,6 +133,7 @@ class Settings(BaseSettings):
         """Return (provider, base_url, api_key, model), falling back to scripted when no key is set."""
         p = self.llm_provider.lower()
         defaults = {
+            "instaviv": ("https://llm.instavivai.com/v1", "gpt-oss:20b"),
             "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
             "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
             "ollama": ("http://localhost:11434/v1", "qwen2.5:7b-instruct"),

@@ -124,7 +124,8 @@ message when it happens.
    - Every model call uses it, whoever is signed in. It works with nobody signed in and survives restarts, so it's
      **recommended for production**.
    - When it is set, staff sessions are never used for the models.
-2. **The platform session of whoever signed in** (only useful if the models are shared with them):
+2. **The platform session of whoever signed in** (only useful if the models are shared with them; the talking avatar
+   uses it too):
    - **Platform email and password on the login form:** the platform returns a refresh token too, so the session
      renews itself.
    - **Automatic sign-in, platform admins:** the app calls `POST /tokens/handoff` (`{"client": "web"}`), which gives

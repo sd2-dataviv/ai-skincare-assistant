@@ -24,9 +24,9 @@ services:
       db: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
-      interval: 10s
+      interval: 3s                       # short: the platform expects the website within 30 s of starting
       timeout: 5s
-      retries: 12
+      retries: 40
       start_period: 30s
     restart: unless-stopped
 
@@ -39,9 +39,9 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]   # named volumes: the data survives restarts and new versions
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U skincare -d skincare"]
-      interval: 5s
+      interval: 2s
       timeout: 5s
-      retries: 12
+      retries: 30
     restart: unless-stopped
 
 volumes:

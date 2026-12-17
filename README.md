@@ -115,7 +115,7 @@ WorkflowHub never includes it when the code is downloaded. Values in `.env.examp
 
 | Value | What it does | In `.env.example` |
 |---|---|---|
-| `LLM_API_KEY` | Groq key; turns on the AI assistant | empty = scripted assistant |
+| `LLM_API_KEY` | INSTAVIV LLM API key (or the key of another `LLM_PROVIDER`); turns on the AI assistant | empty = scripted assistant |
 | `JWT_SECRET` | signs staff and kiosk logins (32+ characters) | a placeholder: change it |
 | `POSTGRES_PASSWORD` | database password (the database is never exposed) | a demo value |
 | `PUBLIC_BASE_URL` | the app's public address, used in texts that link clients to `/my` | empty = relative links |
@@ -126,8 +126,9 @@ WorkflowHub never includes it when the code is downloaded. Values in `.env.examp
 WorkflowHub injects its own `WFH_*` values (such as `WFH_AUTH_SERVICE_URL`); the compose file leaves them alone.
 
 The live camera needs HTTPS (browsers block it on plain http other than localhost); photo upload works either way.
-Build the zip without local files: no `backend/.env`, `.venv`, `node_modules`, `dist`, `var` or `e2e`. The root
-`.env` is included only when you want the platform to use it.
+Build the zip with `python scripts/build_platform_zip.py`. It packs the project with the root `.env` into
+`var/ai-skincare-assistant-workflowhub.zip` and leaves out local files (`backend/.env`, `.venv`, `node_modules`,
+`dist`, `var`, `e2e`).
 
 ## Tests
 
